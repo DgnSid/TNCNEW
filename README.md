@@ -15,8 +15,8 @@ Each vote is a small payment. To make sure a vote is counted once, and only afte
 
 1. The client creates a `pending` row in `vote_transactions` (team, number of votes, amount).
 2. The user pays through KKiaPay.
-3. KKiaPay calls the **webhook** (`api/kkiapay-webhook.ts`), which confirms the transaction server-side, independently of the user's browser.
-4. A single Postgres function, `confirm_vote_transaction`, switches the row from `pending` to `success` and adds the votes to the team **in one atomic update**. If the webhook and the client both try to confirm, only the first call counts, so votes are never counted twice.
+3. KKiaPay calls the **webhook** (`api/kkiapay-webhook.ts`), which checks the payment again with the KKiaPay API, server-side, independently of the user's browser.
+4. A single Postgres function, `confirm_vote_transaction`, switches the row from `pending` to `success` and adds the votes to the team **in one atomic update**. If the webhook is delivered twice, only the first call counts, so votes are never counted twice.
 
 Schema and function: [`supabase_vote_webhook.sql`](supabase_vote_webhook.sql).
 
@@ -28,10 +28,7 @@ Home, About, Edition 2026, Stages, Process, Rules, Participate (registration), T
 
 ```bash
 npm install
-# create .env.local with your own keys:
-#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY            (front end)
-#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_STORAGE_BUCKET,
-#   KKIAPAY_PUBLIC_KEY, KKIAPAY_PRIVATE_KEY, KKIAPAY_SECRET_KEY, KKIAPAY_WEBHOOK_SECRET  (webhook)
+cp .env.example .env.local   # fill in your own Supabase and KKiaPay keys
 npm run dev
 ```
 
@@ -39,4 +36,4 @@ In production these variables are set in the Vercel project settings, never in t
 
 ## Author
 
-**Sid Deguenon**, full stack developer and member of the TechNova Challenge organizing team — [GitHub](https://github.com/DgnSid) · [LinkedIn](https://linkedin.com/in/sid-deguenon368561313)
+**Sid DEGUENON**, full stack developer and member of the TechNova Challenge organizing team — [GitHub](https://github.com/DgnSid) · [LinkedIn](https://linkedin.com/in/sid-deguenon368561313)
