@@ -287,18 +287,33 @@ export const createPendingVoteTransaction = async (
   return true;
 };
 
+/**
+ * Attend que le webhook serveur KKiaPay ait confirmé la transaction.
+ * Le navigateur ne peut plus confirmer un vote lui-même : il lit seulement le statut.
+ * Renvoie true dès que la transaction est "success", false si elle échoue ou si
+ * la confirmation n'est pas encore arrivée après ~20 s (le webhook la comptera quand même).
+ */
 export const incrementVotingTeamVotes = async (paymentId: string): Promise<boolean> => {
   if (!isSupabaseConfigured || !supabase) return false;
 
-  const { error } = await supabase.rpc('confirm_vote_transaction', {
-    p_id: paymentId,
-  });
+  const MAX_CHECKS = 10;
+  const DELAY_MS = 2000;
 
-  if (error) {
-    logError('incrementVotingTeamVotes:rpc', error);
-    return false;
+  for (let check = 0; check < MAX_CHECKS; check++) {
+    if (check > 0) await new Promise((r) => setTimeout(r, DELAY_MS));
+
+    const { data, error } = await supabase.rpc('get_vote_transaction_status', {
+      p_id: paymentId,
+    });
+
+    if (error) {
+      logError('incrementVotingTeamVotes:status', error);
+      continue;
+    }
+    if (data === 'success') return true;
+    if (data === 'failed') return false;
   }
-  return true;
+  return false;
 };
 
 export const deleteVotingTeam = async (id: string): Promise<boolean> => {
