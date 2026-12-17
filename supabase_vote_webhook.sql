@@ -27,9 +27,9 @@ create policy "public insert pending vote transaction"
   to anon
   with check (status = 'pending');
 
--- RPC unique appelé à la fois par le webhook serveur et par le flux client existant.
+-- RPC appelée uniquement par le webhook serveur, après vérification du paiement auprès de KKiaPay.
 -- La transition pending -> success est atomique : seul le premier appelant incrémente réellement,
--- ce qui empêche un double comptage si le client ET le webhook tentent tous les deux de confirmer.
+-- ce qui empêche un double comptage si KKiaPay envoie le webhook plusieurs fois.
 create or replace function public.confirm_vote_transaction(p_id text)
 returns boolean
 language plpgsql
@@ -54,4 +54,20 @@ begin
 end;
 $$;
 
-grant execute on function public.confirm_vote_transaction(text) to anon, authenticated, service_role;
+-- Seul le webhook serveur (service_role) peut confirmer un vote, après vérification du paiement.
+revoke execute on function public.confirm_vote_transaction(text) from public, anon, authenticated;
+grant execute on function public.confirm_vote_transaction(text) to service_role;
+
+-- Le navigateur peut seulement lire le statut d'une transaction.
+create or replace function public.get_vote_transaction_status(p_id text)
+returns text
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select status from vote_transactions where id = p_id;
+$$;
+
+revoke execute on function public.get_vote_transaction_status(text) from public;
+grant execute on function public.get_vote_transaction_status(text) to anon, authenticated, service_role;
